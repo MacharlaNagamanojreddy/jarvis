@@ -14,7 +14,7 @@ from .commands import CommandRouter
 from .config import Config
 from .events import EventBus
 from .llm import Brain
-from .permissions import Reply
+from .permissions import Reply, Risk
 from .voice import MicStream, NoiseTracker, Speaker, Transcriber, chime, record_utterance
 
 
@@ -159,18 +159,28 @@ class Assistant:
                 break
             if reply.llm_task and not self.interrupted:
                 self._speak(self.brain.explain(reply.llm_task, reply.llm_data, reply.llm_max_chars))
+            if reply.chat and not self.interrupted:
+                self._speak(self.brain.stream_reply(reply.chat))
             if reply.end:
                 return "exit"
             if reply.sleep:
                 return "sleep"
         except Exception as error:  # noqa: BLE001
-            self.out(f"[error] {error}")
-            self.bus.publish("error", text="The language model didn't answer.")
-            self.speaker.say("Sorry, I couldn't get an answer from my language model.")
+            self.out(f"[error] {error!r}")
+            library = type(error).__module__.split(".")[0]
+            if isinstance(error, (ConnectionError, TimeoutError)) or library in ("ollama", "httpx", "httpcore"):
+                shown, spoken = "The language model didn't answer.", "Sorry, I couldn't get an answer from my language model."
+            else:
+                shown = f"Something went wrong ({error.__class__.__name__}). Details are in the log."
+                spoken = "Sorry, something went wrong while doing that."
+            self.bus.publish("error", text=shown)
+            self.speaker.say(spoken)
         finally:
             for cleanup in cleanups:
                 cleanup()
-            self.bus.publish("pending", prompt=self.router.pending.prompt if self.router.pending else None)
+            waiting = self.router.pending
+            self.bus.publish("pending", prompt=waiting.prompt if waiting else None,
+                             explicit=bool(waiting and waiting.risk is Risk.EXPLICIT))
             self.bus.set_state("idle")
         return None
 
@@ -274,8 +284,12 @@ class Assistant:
             self.chime()
             self.bus.set_state("listening")
             audio = record_utterance(
-                self.mic, self.cfg, self.noise, no_speech_timeout=self.cfg.followup_window_s)
+                self.mic, self.cfg, self.noise, no_speech_timeout=self.cfg.followup_window_s,
+                abort=lambda: bool(self.feeder and not self.feeder.lines.empty()))
             if audio is None:
+                if self.feeder and not self.feeder.lines.empty():
+                    text = self.feeder.lines.get()  # typed or clicked while we were listening
+                    continue
                 return None
             text = self.transcriber.transcribe(audio)
             if not text:

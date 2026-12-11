@@ -28,6 +28,20 @@ def build(args):
     return cfg, router, brain, Speaker(cfg), memory, audit
 
 
+def single_instance(data_dir):
+    """Hold a lock for as long as this process lives. Returns None if another JARVIS already has it."""
+    import fcntl
+
+    data_dir.mkdir(parents=True, exist_ok=True)
+    handle = open(data_dir / "jarvis.lock", "w")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        return None
+    return handle
+
+
 def launch(loop, url: str | None, app: bool, open_browser: bool) -> None:
     """Run the assistant loop. With --app and pywebview, the dashboard gets its own native window
     (the window must own the main thread on macOS, so the assistant runs in a background thread)."""
@@ -39,7 +53,7 @@ def launch(loop, url: str | None, app: bool, open_browser: bool) -> None:
         else:
             import threading
 
-            window = webview.create_window("JARVIS", url, width=1200, height=780, background_color="#060b12")
+            window = webview.create_window("JARVIS", url, width=1200, height=780, background_color="#0f1012")
             crashed = threading.Event()
 
             def run() -> None:
@@ -146,6 +160,14 @@ def main(argv=None) -> None:
         return
 
     from .assistant import Assistant, StdinFeeder
+
+    if not (args.text or args.bench or args.model_bench):
+        from .config import Config
+
+        lock = single_instance(Config.from_env().data_dir)  # two of them would both listen and talk
+        if lock is None:
+            print("[JARVIS] JARVIS is already running.")
+            return
 
     cfg, router, brain, speaker, memory, audit = build(args)
     if args.bench or args.model_bench:

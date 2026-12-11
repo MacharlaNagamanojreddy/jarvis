@@ -38,7 +38,7 @@ CODE_SUFFIXES = {".py", ".js", ".ts", ".tsx", ".jsx", ".java", ".c", ".cpp", ".h
 SENSITIVE_DIRS = {".ssh", ".aws", ".gnupg", ".kube", ".docker", ".config"}
 SAFE_ARG = re.compile(r"^[\w@%+=:,./~-]+$")
 BANNED_ARGS = ("--output", "-o", "-c", "-p", "--exec", "--ext-diff", "--upload-pack",
-               "--exec-path", "--config", "--git-dir", "--work-tree")
+               "--exec-path", "--config", "--git-dir", "--work-tree", "--no-index")
 SECRET_ENV = re.compile(r"(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL)", re.I)
 
 MAX_READ_CHARS = 4000
@@ -322,6 +322,10 @@ class Tools:
                 for arg in argv[len(prefix):]:
                     if not SAFE_ARG.match(arg) or arg.split("=")[0] in BANNED_ARGS:
                         raise ToolError(f"The argument {arg} isn't allowed.")
+                    value = arg.split("=", 1)[-1] if arg.startswith("-") else arg
+                    if value.startswith("~") or (value and not value.startswith("-") and not is_within(
+                            self.cfg.project_dir / value, [*self.cfg.allowed_dirs, self.cfg.project_dir])):
+                        raise ToolError(f"{value} is outside the folders I'm allowed to use.")
                 return argv
         raise ToolError(f"{argv[0]} isn't on my list of allowed commands.")
 

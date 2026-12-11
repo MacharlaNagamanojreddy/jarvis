@@ -29,6 +29,7 @@ class Reply:
     mic: str | None = None        # 'mute' or 'unmute' the microphone
     sources: list | None = None   # [(site, url)] shown as links on the dashboard
     cleanup: Callable[[], None] | None = None  # always run at the end of the turn, even if interrupted
+    chat: str | None = None  # then let the chat model answer this
 
 
 @dataclass
@@ -45,6 +46,12 @@ _NO = {"no", "nope", "cancel", "stop", "dont", "never", "abort", "negative", "na
 _YES = {"yes", "yeah", "yep", "yup", "sure", "confirm", "confirmed", "ok", "okay",
         "proceed", "affirmative", "please"}
 _DELETE_WORDS = {"delete", "erase", "remove", "trash"}
+# Everything a plain "yes" may be made of. Any other word means the user is saying something else,
+# so "please open notes" or "ok what time is it" can never approve a waiting action.
+_FILLER = _YES | _DELETE_WORDS | set(
+    "do it go ahead that thats is right correct fine good absolutely definitely of course the a my all "
+    "everything them this file files memory memories task tasks report project list to save add create "
+    "run open close turn set now thanks thank you jarvis for me and then".split())
 
 
 def interpret_reply(text: str, risk: Risk) -> str:
@@ -56,7 +63,7 @@ def interpret_reply(text: str, risk: Risk) -> str:
     if any(w in _NO for w in words):
         return "no"
     said_yes = words[0] in _YES or "confirm" in words or "go ahead" in t or "do it" in t
-    if not said_yes:
+    if not said_yes or not all(w in _FILLER for w in words):
         return "unclear"
     if risk is Risk.EXPLICIT and not any(w in _DELETE_WORDS for w in words):
         return "unclear"

@@ -99,9 +99,19 @@ class CommandRouter:
             return Reply()
 
         if self.pending is not None:
+            if self._is_new_request(text):
+                pending, self.pending = self.pending, None
+                self.audit.record(pending.action, "cancelled", answer="new request", **pending.detail)
+                reply = self.handle(utterance)
+                if reply is None:
+                    return Reply("I've cancelled that.", chat=text)
+                reply.text = f"I've cancelled that. {reply.text}".strip()
+                return reply
             resolved = self._resolve_pending(text)
             if resolved is not None:
                 return resolved
+        elif re.fullmatch(r"(?:never ?mind|forget it|cancel|stop)", text, re.I):
+            return Reply("Okay.")
 
         text = _REQUEST_PREFIX.sub("", text)
         low = text.lower()
@@ -137,6 +147,13 @@ class CommandRouter:
         return None
 
     # ------------------------------------------------------------------ confirmations
+    def _is_new_request(self, text: str) -> bool:
+        """True when the words are clearly something else, not an attempt to say yes or no."""
+        if time.monotonic() - self.pending.created > self.cfg.confirm_timeout_s:
+            return False
+        return len(text.split()) > 2 and interpret_reply(text, self.pending.risk) == "unclear" \
+            and not re.match(r"(?:yes|yeah|yep|yup|confirm)\b", text, re.I)
+
     def _resolve_pending(self, text: str) -> Reply | None:
         pending = self.pending
         assert pending is not None

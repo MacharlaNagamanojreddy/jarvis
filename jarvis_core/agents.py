@@ -188,7 +188,7 @@ class AgentCommands:
     def _live_question(self, text: str, low: str) -> Reply | None:
         """Prices, news, weather and specs can't come from a small local model's memory, so go to the web
         (and say so) instead of letting it guess. Follow-ups like "check again" repeat the search."""
-        if re.search(r"\b(my|our)\s+(tasks?|memor\w*|files?|pull requests?|prs?|devices?|lights?)\b", low):
+        if re.search(r"\b(my|our)\s+(tasks?|memor\w*|files?|projects?|pull requests?|prs?|devices?|lights?)\b", low):
             return None
         topic = None
         recent = self.live_topic and time.monotonic() - self.live_topic[1] < 900

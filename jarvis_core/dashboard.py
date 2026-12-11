@@ -113,6 +113,7 @@ class Dashboard:
                          "home_assistant": bool(cfg.ha_url and cfg.ha_entities),
                          "wake_engine": cfg.wake_engine},
             "pending": r.pending.prompt if r.pending else None,
+            "pending_explicit": bool(r.pending and r.pending.risk.value == "explicit"),
         }
 
     def safe_config(self) -> dict:

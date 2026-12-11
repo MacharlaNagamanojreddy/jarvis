@@ -93,9 +93,16 @@ class Brain:
     def _trim(self) -> None:
         del self.history[: -self.cfg.max_history_turns * 2]
 
+    def _compact(self) -> None:
+        """File, web and command text stays for one follow-up question, then only the task is kept."""
+        for message in self.history[:-3]:
+            if "short" in message:
+                message["content"] = message.pop("short")
+
     def _stream(self, system: str) -> Iterator[str]:
         """Yield complete sentences as the model produces them."""
-        messages = [{"role": "system", "content": system}, *self.history]
+        messages = [{"role": "system", "content": system},
+                    *({"role": m["role"], "content": m["content"]} for m in self.history)]
         stream = self._chat(
             model=self.cfg.llm_model,
             messages=messages,
@@ -146,6 +153,7 @@ class Brain:
     # --- public API ---
     def stream_reply(self, user_text: str) -> Iterator[str]:
         self.history.append({"role": "user", "content": user_text})
+        self._compact()
         self._trim()
         return self._stream(self._system(user_text))
 
@@ -153,7 +161,8 @@ class Brain:
         """Answer a question about untrusted data (file text, command output)."""
         data = data[-max_chars:] if len(data) > max_chars else data
         content = f"{task}\n\n<untrusted_data>\n{data}\n</untrusted_data>"
-        self.history.append({"role": "user", "content": content})
+        self.history.append({"role": "user", "content": content, "short": task})
+        self._compact()
         self._trim()
         return self._stream(self._system(task))
 

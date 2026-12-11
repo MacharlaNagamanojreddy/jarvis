@@ -1,4 +1,4 @@
-"""Regression tests: leftover screenshots, restart loop, goodbye in the app, command matching."""
+"""Regression tests for bugs found in review."""
 
 import os
 import shutil
@@ -13,6 +13,8 @@ import pytest
 from conftest import make_router
 from jarvis_core import main as jarvis_main
 from jarvis_core.assistant import Assistant
+from jarvis_core.permissions import Risk, interpret_reply
+from jarvis_core.tools import ToolError
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -151,3 +153,73 @@ def test_requests_are_understood(cfg, monkeypatch, sentence, starts):
     monkeypatch.setattr(sys, "platform", "darwin")
     router, *_ = make_router(cfg)
     assert router.handle(sentence).text.startswith(starts)
+
+
+# ------------------------------------------------------------------ confirmations
+@pytest.mark.parametrize("words", ["please open notes", "ok what time is it", "sure but how do it work",
+                                   "yes and also email bob"])
+def test_a_new_sentence_never_counts_as_yes(words):
+    assert interpret_reply(words, Risk.CONFIRM) != "yes"
+
+
+@pytest.mark.parametrize("words", ["yes", "yes please", "please do", "ok go ahead", "yes save it", "do it"])
+def test_plain_approvals_still_work(words):
+    assert interpret_reply(words, Risk.CONFIRM) == "yes"
+
+
+def test_new_command_while_waiting_is_answered_and_cancels(cfg, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "darwin")
+    router, *_ = make_router(cfg)
+    router.handle("remember that I like tea")
+    reply = router.handle("please open notes")
+    assert reply.text == "I've cancelled that. Opening Notes." and router.pending is None
+    assert router.memory.count() == 0
+
+
+def test_new_question_while_waiting_reaches_the_chat_model(cfg):
+    router, *_ = make_router(cfg)
+    router.handle("remember that I like tea")
+    reply = router.handle("explain how rainbows form")
+    assert reply.chat == "explain how rainbows form" and router.memory.count() == 0
+
+
+def test_never_mind_is_acknowledged(cfg):
+    router, *_ = make_router(cfg)
+    assert router.handle("never mind").text == "Okay."
+
+
+# ------------------------------------------------------------------ chat history
+def test_file_text_leaves_the_history_after_one_follow_up(cfg):
+    router, client, *_ = make_router(cfg)
+    brain = router.brain
+    list(brain.explain("Summarise notes.txt", "SECRET-BODY " * 20))
+    list(brain.stream_reply("and what else"))
+    assert "SECRET-BODY" in str(client.calls[-1]["messages"])
+    list(brain.stream_reply("tell me a joke"))
+    assert "SECRET-BODY" not in str(client.calls[-1]["messages"])
+    assert "Summarise notes.txt" in str(client.calls[-1]["messages"])
+    assert all(set(m) == {"role", "content"} for m in client.calls[-1]["messages"])
+
+
+# ------------------------------------------------------------------ commands stay inside approved folders
+@pytest.mark.parametrize("command", ["ls /Users", "ls ..", "ls ~", "git diff --no-index a b", "git log ../../secret"])
+def test_commands_cannot_look_outside(cfg, command):
+    router, *_ = make_router(cfg)
+    with pytest.raises(ToolError):
+        router.tools.validate_command(command)
+
+
+@pytest.mark.parametrize("command", ["ls", "ls src", "git log origin/main..HEAD", "git diff --stat"])
+def test_normal_commands_still_allowed(cfg, command):
+    router, *_ = make_router(cfg)
+    router.tools.validate_command(command)
+
+
+# ------------------------------------------------------------------ one instance
+def test_only_one_voice_assistant_at_a_time(tmp_path):
+    first = jarvis_main.single_instance(tmp_path)
+    assert first and jarvis_main.single_instance(tmp_path) is None
+    first.close()
+    again = jarvis_main.single_instance(tmp_path)
+    assert again
+    again.close()

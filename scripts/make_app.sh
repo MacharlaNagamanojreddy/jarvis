@@ -21,7 +21,12 @@ fi
 rm -rf "$RUNTIME_STAGE"
 mkdir -p "$RUNTIME_STAGE"
 cp -cR "$HERE/." "$RUNTIME_STAGE/"
-rm -rf "$RUNTIME_STAGE/data"
+rm -rf "$RUNTIME_STAGE/data" "$RUNTIME_STAGE/.git"
+rm -f "$RUNTIME_STAGE"/*.dmg
+# "Run my tests" and "git status" should mean your project folder, not the app's private copy.
+if ! grep -qs '^JARVIS_PROJECT_DIR=' "$RUNTIME_STAGE/.env"; then
+  printf '\nJARVIS_PROJECT_DIR=%s\n' "$HERE" >> "$RUNTIME_STAGE/.env"
+fi
 if [[ -e "$RUNTIME" ]]; then
   rm -rf "$APP_SUPPORT/runtime.previous"
   mv "$RUNTIME" "$APP_SUPPORT/runtime.previous"
@@ -29,8 +34,10 @@ fi
 mv "$RUNTIME_STAGE" "$RUNTIME"
 rm -rf "$APP_SUPPORT/runtime.previous"
 rm -rf "$APP"
+# The app finds its runner inside itself, so a copy dragged to /Applications works on its own.
 osacompile -o "$APP" \
-  -e "do shell script \"nohup /bin/bash '$APP/Contents/Resources/app_runner.sh' '$RUNTIME' '$DATA_DIR' >> '$DATA_DIR/app.log' 2>&1 &\""
+  -e 'set runner to POSIX path of (path to resource "app_runner.sh")' \
+  -e "do shell script \"nohup /bin/bash \" & quoted form of runner & \" '$RUNTIME' '$DATA_DIR' >> '$DATA_DIR/app.log' 2>&1 &\""
 cp "$HERE/scripts/app_runner.sh" "$APP/Contents/Resources/app_runner.sh"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleName JARVIS' "$APP/Contents/Info.plist"
 ICONSET="$STAGE/JARVIS.iconset"

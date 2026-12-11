@@ -1,0 +1,3 @@
+# Local "Hey Jarvis" wake word (bundled ONNX model, works offline).
+# Optional: without it JARVIS falls back to spotting the phrase with Whisper.
+openwakeword==0.4.0

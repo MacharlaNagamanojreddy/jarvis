@@ -252,3 +252,7 @@ accuracy, microphone levels and voice quality need to be tried by ear on your Ma
 ## Roadmap
 
 v1.1 targets offline neural speech and a native Mac window. Real-device timing, stability, voice quality and memory acceptance checks must be run on the target Mac with `python jarvis.py --check`, `--bench`, `--mic-test` and a 30-minute session. The app and DMG are unsigned; signing/notarization and additional voice profiles remain future work.
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Macharla Naga Manoj Reddy.

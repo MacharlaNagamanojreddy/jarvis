@@ -1,12 +1,28 @@
-# JARVIS v1.1
+<div align="center">
 
-A local-first Mac voice assistant. Speech recognition, wake word, language model, and default Kokoro
-voice run on your machine. Mac audio playback uses `afplay`; optional Edge TTS remains available.
+# JARVIS
 
-```
-mic ─► wake word ─► Whisper (STT) ─► command router ──► tools (apps, files, terminal) ─► audit log
-        "Hey Jarvis"                      │                    ▲ confirmation for anything risky
-                                          └─► Ollama LLM (chat) + SQLite memory ─► Kokoro TTS ─► speakers
+**A local-first voice assistant for Mac. Say "Hey Jarvis" to chat, open apps, remember things and manage tasks, with speech recognition and the language model running on your own machine.**
+
+![Version](https://img.shields.io/badge/version-1.1-7aa2f7?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat-square&logo=python&logoColor=white)
+![macOS](https://img.shields.io/badge/macOS-14+-000000?style=flat-square&logo=apple&logoColor=white)
+![Ollama](https://img.shields.io/badge/LLM-Ollama-000000?style=flat-square)
+![Whisper](https://img.shields.io/badge/STT-Whisper-412991?style=flat-square)
+![Local first](https://img.shields.io/badge/local--first-privacy-2ea44f?style=flat-square)
+
+[Versions](#whats-in-each-version) · [Setup](#setup) · [Usage](#talking-to-jarvis) · [Safety](#safety-model) · [Tests](#tests) · [Troubleshooting](#troubleshooting)
+
+</div>
+
+Speech recognition, wake word, language model, and default Kokoro voice run on your machine. Mac audio playback uses `afplay`; optional Edge TTS remains available.
+
+```mermaid
+flowchart LR
+    M["Microphone"] --> W["Wake word<br/>'Hey Jarvis'"] --> STT["Whisper<br/>speech to text"] --> R{"Command<br/>router"}
+    R --> T["Tools<br/>apps, files, terminal"] --> A[("Audit log")]
+    C["Confirmation for<br/>anything risky"] -.-> T
+    R --> L["Ollama LLM<br/>+ SQLite memory"] --> K["Kokoro TTS"] --> S["Speakers"]
 ```
 
 ## What's in each version

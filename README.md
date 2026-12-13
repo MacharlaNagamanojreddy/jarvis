@@ -10,12 +10,23 @@
 ![Ollama](https://img.shields.io/badge/LLM-Ollama-000000?style=flat-square)
 ![Whisper](https://img.shields.io/badge/STT-Whisper-412991?style=flat-square)
 ![Local first](https://img.shields.io/badge/local--first-privacy-2ea44f?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-287%20passed-2ea44f?style=flat-square)
 
 [Versions](#whats-in-each-version) · [Setup](#setup) · [Usage](#talking-to-jarvis) · [Safety](#safety-model) · [Tests](#tests) · [Troubleshooting](#troubleshooting)
 
 </div>
 
 Speech recognition, wake word, language model, and default Kokoro voice run on your machine. Mac audio playback uses `afplay`; optional Edge TTS remains available.
+
+## Results at a glance
+
+| | |
+|---|---|
+| **Tests** | **287 passed** (`python -m pytest -q`, about 45 s), including end-to-end conversations with a fake microphone, language model and speaker |
+| **Privacy** | Speech recognition, wake word, language model and default voice all run on your machine |
+| **Safety** | Risky actions need confirmation, tools are allow-listed and every action is written to an audit log |
+
+The suite cannot judge real audio quality: wake-word accuracy, microphone levels and voice quality have to be tried by ear.
 
 ```mermaid
 flowchart LR
